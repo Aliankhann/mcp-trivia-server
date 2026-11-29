@@ -4,7 +4,7 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178C6?style=for-the-badge&logo=typescript)
 ![Express.js](https://img.shields.io/badge/Express.js-5.x-000000?style=for-the-badge&logo=express)
 ![Docker](https://img.shields.io/badge/Docker-Secured-2496ED?style=for-the-badge&logo=docker)
-![License](https://img.shields.io/badge/License-ISC-blue?style=for-the-badge)
+![License](https://img.shields.io/badge/License-MIT-blue?style=for-the-badge)
 
 A secure, containerized, and robust backend API that dynamically generates trivia questions on any given topic using the Google Gemini API.
 
@@ -123,4 +123,4 @@ curl -X POST http://localhost:3000/generate-questions \
 
 ## 📜 License
 
-This project is licensed under the **ISC License**.
+This project is licensed under the **MIT License**. See [LICENSE](LICENSE).
