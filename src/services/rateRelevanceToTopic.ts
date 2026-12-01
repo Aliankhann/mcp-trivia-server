@@ -11,13 +11,16 @@ interface GeminiRatedQuestion {
 
 export const rateRelevanceToTopic = async (
   topic: string,
-  questions: MultipleChoiceQuestion[]
+  questions: MultipleChoiceQuestion[],
+  count = 5
 ): Promise<MultipleChoiceQuestion[]> => {
+  if (questions.length === 0) return [];
+  const n = Math.max(1, Math.min(count, questions.length));
   const gemini = getGeminiClient();
   const model = gemini.getGenerativeModel({ model: "gemini-2.5-pro" });
 
   const prompt = `
-You are a trivia expert. Given the topic "${topic}", choose the 5 most relevant questions from the list below.
+You are a trivia expert. Given the topic "${topic}", choose the ${n} most relevant question${n === 1 ? "" : "s"} from the list below (exactly ${n}, or all of them if fewer are available).
 Return them as a valid JSON array. Each item should have: question, options, answer, and a relevanceScore from 1–5.
 
 IMPORTANT: Return ONLY valid JSON. Do not include any explanatory text, markdown formatting, or code blocks.
@@ -71,5 +74,5 @@ ${JSON.stringify(questions, null, 2)}
     } satisfies MultipleChoiceQuestion;
   });
 
-  return rated;
+  return rated.slice(0, n);
 };

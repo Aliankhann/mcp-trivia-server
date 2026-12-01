@@ -1,7 +1,10 @@
 // src/apis/OpenTDB/openTDBClient.ts
 import axios from "axios";
 import { TriviaAPI, MultipleChoiceQuestion } from "../BaseTriviaApi";
+import { decodeEntities } from "../../utils/decodeEntities";
 import { baseUrl, params } from "./constants";
+
+export const REQUEST_TIMEOUT_MS = 10_000;
 
 const fetchQuestions = async (
   category: string | null
@@ -15,7 +18,10 @@ const fetchQuestions = async (
     category: params.category[category],
   };
 
-  const response = await axios.get(baseUrl, { params: paramsObj });
+  const response = await axios.get(baseUrl, {
+    params: paramsObj,
+    timeout: REQUEST_TIMEOUT_MS,
+  });
 
   console.log(
     "openTDBApi response.data.results",
@@ -26,7 +32,11 @@ const fetchQuestions = async (
   const results = response.data.results || [];
 
   const mapped: MultipleChoiceQuestion[] = results.map((q: any) => {
-    const allOptions = [...(q.incorrect_answers || []), q.correct_answer];
+    const correct = decodeEntities(String(q.correct_answer));
+    const allOptions = [
+      ...(q.incorrect_answers || []).map((a: string) => decodeEntities(String(a))),
+      correct,
+    ];
 
     // simple shuffle
     for (let i = allOptions.length - 1; i > 0; i--) {
@@ -35,9 +45,9 @@ const fetchQuestions = async (
     }
 
     return {
-      question: q.question,
+      question: decodeEntities(String(q.question)),
       options: allOptions,
-      answer: q.correct_answer,
+      answer: correct,
       metadata: {
         category: q.category,
         difficulty: q.difficulty,

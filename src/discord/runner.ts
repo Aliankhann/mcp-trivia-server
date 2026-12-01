@@ -1,0 +1,121 @@
+// src/discord/runner.ts
+// Drives one game in one channel: timers, posting, revealing. Talks to Discord only
+// through the tiny GameChannel/GameMessage interfaces so it can be tested with fakes.
+import { GameSession, AnswerResult } from "./session";
+import { questionMessage, revealMessage, leaderboardMessage } from "./format";
+
+export interface GameMessage {
+  edit(payload: unknown): Promise<unknown>;
+}
+export interface GameChannel {
+  send(payload: unknown): Promise<GameMessage>;
+}
+export interface RunnerOptions {
+  questionMs: number;
+  betweenMs: number;
+  onEnd: () => void;
+}
+
+export class GameRunner {
+  private message: GameMessage | null = null;
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  private ended = false;
+
+  constructor(
+    readonly session: GameSession,
+    private channel: GameChannel,
+    private opts: RunnerOptions
+  ) {}
+
+  get isEnded(): boolean {
+    return this.ended;
+  }
+
+  async start(): Promise<void> {
+    await this.ask();
+  }
+
+  private clear(): void {
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+  }
+
+  private async ask(): Promise<void> {
+    if (this.ended) return;
+    try {
+      if (!this.session.nextQuestion()) return this.finish();
+      const msg = await this.channel.send(
+        questionMessage(this.session, Math.round(this.opts.questionMs / 1000))
+      );
+      if (this.ended) return;
+      this.message = msg;
+      this.timer = setTimeout(() => void this.reveal("timeout"), this.opts.questionMs);
+    } catch (err) {
+      console.error("Failed to post trivia question:", err);
+      this.end();
+    }
+  }
+
+  answer(userId: string, q: number, choice: number): AnswerResult {
+    if (this.ended) return "closed";
+    const result = this.session.answer(userId, q, choice);
+    if (result === "correct") void this.reveal("correct");
+    return result;
+  }
+
+  private async reveal(reason: "correct" | "timeout"): Promise<void> {
+    if (this.ended || !this.session.closeQuestion()) return;
+    this.clear();
+    try {
+      await this.message?.edit(revealMessage(this.session, reason));
+    } catch (err) {
+      console.error("Failed to edit trivia message:", err);
+    }
+    if (this.ended) return;
+    if (this.session.hasMore) {
+      this.timer = setTimeout(() => void this.ask(), this.opts.betweenMs);
+    } else {
+      await this.finish();
+    }
+  }
+
+  private async finish(): Promise<void> {
+    if (this.ended) return;
+    this.session.finish();
+    try {
+      await this.channel.send(leaderboardMessage(this.session));
+    } catch (err) {
+      console.error("Failed to post leaderboard:", err);
+    }
+    this.end();
+  }
+
+  /** Stops the game early, posting standings. */
+  async stop(): Promise<void> {
+    if (this.ended) return;
+    this.clear();
+    const open = this.session.closeQuestion();
+    if (open) {
+      try {
+        await this.message?.edit(revealMessage(this.session, "timeout"));
+      } catch {
+        /* ignore */
+      }
+    }
+    this.session.finish();
+    try {
+      await this.channel.send(leaderboardMessage(this.session, "Game stopped. Standings"));
+    } catch {
+      /* ignore */
+    }
+    this.end();
+  }
+
+  private end(): void {
+    if (this.ended) return;
+    this.ended = true;
+    this.clear();
+    this.session.finish();
+    this.opts.onEnd();
+  }
+}

@@ -14,7 +14,12 @@ app.get("/health", (_req, res) => {
   res.json({ status: "ok" });
 });
 
-const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => {
-  console.log(`MCP server listening on port ${PORT}`);
-});
+export { app };
+export default app;
+
+if (require.main === module) {
+  const PORT = process.env.PORT || 3000;
+  app.listen(PORT, () => {
+    console.log(`MCP server listening on port ${PORT}`);
+  });
+}

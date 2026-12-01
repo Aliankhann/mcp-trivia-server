@@ -7,7 +7,9 @@
     "dev": "nodemon --exec ts-node src/index.ts",
     "build": "rimraf dist && tsc",
     "start": "node dist/index.js",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "vitest run",
+    "start:bot": "node dist/discord/bot.js",
+    "deploy-commands": "ts-node src/discord/deployCommands.ts"
   },
   "keywords": [],
   "author": "",
