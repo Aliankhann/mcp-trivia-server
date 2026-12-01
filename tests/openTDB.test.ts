@@ -4,6 +4,7 @@ import { openTDBApi, REQUEST_TIMEOUT_MS } from "../src/apis/OpenTDB/openTDBClien
 
 vi.mock("axios");
 const get = vi.mocked(axios.get);
+const failWith = (e: Error) => get.mockImplementation(async () => { throw e; });
 
 describe("openTDB client", () => {
   beforeEach(() => get.mockReset());
@@ -47,8 +48,8 @@ describe("openTDB client", () => {
   });
 
   it("propagates network errors", async () => {
-    get.mockRejectedValue(new Error("timeout"));
-    await expect(openTDBApi.fetchQuestions("Art")).rejects.toThrow("timeout");
+    failWith(new Error("network down"));
+    await expect(openTDBApi.fetchQuestions("Art")).rejects.toThrow("network down");
   });
 
   it("exposes category names", () => {

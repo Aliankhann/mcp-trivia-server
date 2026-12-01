@@ -79,10 +79,10 @@ export const handleTrivia = async (i: CommandInteractionLike, deps: Deps): Promi
   const rounds = clampRounds(i.options.getInteger("rounds"));
 
   // Reserve the channel synchronously so concurrent commands are rejected.
-  const placeholder = {} as GameRunner;
-  deps.games.set(channelId, placeholder);
+  let owner = {} as GameRunner;
+  deps.games.set(channelId, owner);
   const release = () => {
-    if (deps.games.get(channelId) === placeholder) deps.games.delete(channelId);
+    if (deps.games.get(channelId) === owner) deps.games.delete(channelId);
   };
 
   try {
@@ -114,6 +114,7 @@ export const handleTrivia = async (i: CommandInteractionLike, deps: Deps): Promi
     betweenMs: deps.betweenMs,
     onEnd: release,
   });
+  owner = runner;
   deps.games.set(channelId, runner);
 
   try {
