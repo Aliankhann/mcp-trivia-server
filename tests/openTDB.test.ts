@@ -2,12 +2,12 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import axios from "axios";
 import { openTDBApi, REQUEST_TIMEOUT_MS } from "../src/apis/OpenTDB/openTDBClient";
 
-vi.mock("axios");
+vi.mock("axios", () => ({ default: { get: vi.fn() } }));
 const get = vi.mocked(axios.get);
 const failWith = (e: Error) => get.mockImplementation(async () => { throw e; });
 
 describe("openTDB client", () => {
-  beforeEach(() => get.mockReset());
+  beforeEach(() => { get.mockReset(); });
 
   it("returns [] without calling the API when category is null", async () => {
     expect(await openTDBApi.fetchQuestions(null)).toEqual([]);

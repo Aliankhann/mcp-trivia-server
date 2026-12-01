@@ -47,7 +47,7 @@ The server requires a Google Gemini API key to function.
 
     ```ini
     # .env
-    GOOGLE_API_KEY="your_actual_api_key_here"
+    GOOGLE_API_KEY="your_actual_api_key_here"   # GEMINI_API_KEY is also accepted
     PORT=3000
     ```
 
@@ -81,7 +81,7 @@ Create a `.env` file in the root of the project and add your Google Gemini API k
 
 ```ini
 # .env
-GOOGLE_API_KEY="your_actual_api_key_here"
+GOOGLE_API_KEY="your_actual_api_key_here"   # GEMINI_API_KEY is also accepted
 PORT=3000
 ```
 *> This file is listed in `.gitignore` and will not be committed to your repository.*
@@ -118,6 +118,49 @@ curl -X POST http://localhost:3000/generate-questions \
     "topic": "The Solar System"
 }'
 ```
+
+---
+
+## 🤖 Discord Bot
+
+The same question pipeline powers a Discord trivia bot (`/trivia topic:<text> [rounds:1-5]`, `/trivia-stop`).
+Questions are posted one at a time with A-D buttons; the first correct answer (or a 20s timeout) reveals the answer,
+scores are tracked per channel, and a leaderboard is shown at the end. One game per channel.
+
+#### 1. Create the application
+1. Go to the [Discord Developer Portal](https://discord.com/developers/applications) and click **New Application**.
+2. Under **Bot**, click **Reset Token** and copy it (`DISCORD_TOKEN`). The **Application ID** on the General page is `DISCORD_CLIENT_ID`.
+3. **Intents:** none of the privileged intents are needed (the bot only uses the non-privileged `Guilds` intent).
+
+#### 2. Invite the bot
+In **OAuth2 > URL Generator** select scopes `bot` and `applications.commands`, with bot permissions *Send Messages* and
+*View Channels* (and *Embed Links*), then open the generated URL. Or build it by hand:
+`https://discord.com/api/oauth2/authorize?client_id=<DISCORD_CLIENT_ID>&scope=bot%20applications.commands&permissions=19456`
+
+#### 3. Configure and run
+```sh
+cp .env.example .env     # fill in GOOGLE_API_KEY, DISCORD_TOKEN, DISCORD_CLIENT_ID (and optionally DISCORD_GUILD_ID)
+npm install
+npm run deploy-commands  # registers slash commands (guild-only and instant if DISCORD_GUILD_ID is set, otherwise global)
+npm run build
+npm run start:bot
+```
+
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `GOOGLE_API_KEY` (or `GEMINI_API_KEY`) | yes | Gemini key for topic matching / relevance ranking |
+| `DISCORD_TOKEN` | yes | Bot token |
+| `DISCORD_CLIENT_ID` | yes (deploy) | Application ID |
+| `DISCORD_GUILD_ID` | no | Register commands to a single server |
+
+With Docker, the image contains the bot too; run it instead of the HTTP server with:
+```sh
+docker run --rm --env-file .env mcp-trivia-server node dist/discord/bot.js
+```
+(Run `npm run deploy-commands` from a checkout once to register the commands.)
+
+#### Tests
+`npm test` runs the vitest suite (no network access; Gemini, OpenTDB and Discord are mocked).
 
 ---
 
