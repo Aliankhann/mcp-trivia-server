@@ -22,6 +22,10 @@ const client = new Client({ intents: [GatewayIntentBits.Guilds] }); // no privil
 
 client.once(Events.ClientReady, (c) => console.log(`Trivia bot logged in as ${c.user.tag}`));
 
+client.on(Events.Error, (err) => console.error("Discord client error:", err));
+client.on(Events.ShardError, (err) => console.error("Discord shard error:", err));
+client.on(Events.Warn, (msg) => console.warn("Discord warning:", msg));
+
 client.on(Events.InteractionCreate, async (interaction) => {
   try {
     if (interaction.isChatInputCommand()) {
@@ -34,7 +38,8 @@ client.on(Events.InteractionCreate, async (interaction) => {
     if (interaction.isRepliable()) {
       try {
         const msg = "Something went wrong. Please try again.";
-        if (interaction.deferred || interaction.replied) await interaction.followUp({ content: msg, flags: MessageFlags.Ephemeral });
+        if (interaction.deferred && !interaction.replied) await interaction.editReply({ content: msg, components: [] });
+        else if (interaction.replied) await interaction.followUp({ content: msg, flags: MessageFlags.Ephemeral });
         else await interaction.reply({ content: msg, flags: MessageFlags.Ephemeral });
       } catch {
         /* nothing more we can do */
@@ -44,7 +49,11 @@ client.on(Events.InteractionCreate, async (interaction) => {
 });
 
 const shutdown = () => {
-  void Promise.allSettled([...deps.games.values()].map((g) => g.stop?.())).finally(() => {
+  const timeout = new Promise((r) => setTimeout(r, 5000).unref());
+  void Promise.race([
+    Promise.allSettled([...deps.games.values()].map((g) => g.stop?.())),
+    timeout,
+  ]).finally(() => {
     void client.destroy();
     process.exit(0);
   });
@@ -52,4 +61,7 @@ const shutdown = () => {
 process.on("SIGINT", shutdown);
 process.on("SIGTERM", shutdown);
 
-void client.login(token);
+client.login(token).catch((err) => {
+  console.error("Failed to log in to Discord - check DISCORD_TOKEN", err);
+  process.exit(1);
+});

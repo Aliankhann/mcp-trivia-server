@@ -20,6 +20,7 @@ export class GameRunner {
   private message: GameMessage | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private ended = false;
+  private stopping = false;
 
   constructor(
     readonly session: GameSession,
@@ -48,7 +49,15 @@ export class GameRunner {
       const msg = await this.channel.send(
         questionMessage(this.session, Math.round(this.opts.questionMs / 1000))
       );
-      if (this.ended) return;
+      if (this.ended || this.stopping) {
+        // Game ended while the send was in flight: close the orphan question.
+        try {
+          await msg.edit({ content: "This question is closed.", components: [] });
+        } catch {
+          /* best effort */
+        }
+        return;
+      }
       this.message = msg;
       this.timer = setTimeout(() => void this.reveal("timeout"), this.opts.questionMs);
     } catch (err) {
@@ -74,14 +83,14 @@ export class GameRunner {
   }
 
   private async reveal(reason: "correct" | "timeout"): Promise<void> {
-    if (this.ended || !this.session.closeQuestion()) return;
+    if (this.ended || this.stopping || !this.session.closeQuestion()) return;
     this.clear();
     try {
       await this.message?.edit(revealMessage(this.session, reason));
     } catch (err) {
       console.error("Failed to edit trivia message:", err);
     }
-    if (this.ended) return;
+    if (this.ended || this.stopping) return;
     if (this.session.hasMore) {
       this.timer = setTimeout(() => void this.ask(), this.opts.betweenMs);
     } else {
@@ -90,7 +99,7 @@ export class GameRunner {
   }
 
   private async finish(): Promise<void> {
-    if (this.ended) return;
+    if (this.ended || this.stopping) return;
     this.session.finish();
     try {
       await this.channel.send(leaderboardMessage(this.session));
@@ -102,7 +111,8 @@ export class GameRunner {
 
   /** Stops the game early, posting standings. */
   async stop(): Promise<void> {
-    if (this.ended) return;
+    if (this.ended || this.stopping) return;
+    this.stopping = true;
     this.clear();
     const open = this.session.closeQuestion();
     if (open) {

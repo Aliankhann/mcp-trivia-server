@@ -29,7 +29,7 @@ export const truncate = (s: string, max: number): string => {
 
 /** Single-line, mention-defanged topic for display. */
 export const cleanTopic = (s: string): string =>
-  s.replace(/\s+/g, " ").trim().replace(/@/g, "@\u200b");
+  s.replace(/[\u200B-\u200F\u2060\uFEFF]/g, "").replace(/\s+/g, " ").trim().replace(/@/g, "@\u200b");
 
 export const letter = (i: number): string => LETTERS[i] ?? String(i + 1);
 
