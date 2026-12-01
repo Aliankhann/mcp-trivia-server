@@ -19,8 +19,17 @@ const BTN_SUCCESS = 3;
 
 export const NO_MENTIONS = { parse: [] as string[] };
 
-export const truncate = (s: string, max: number): string =>
-  s.length <= max ? s : s.slice(0, Math.max(0, max - 1)).trimEnd() + "…";
+/** Truncates to at most `max` UTF-16 units without splitting a surrogate pair. */
+export const truncate = (s: string, max: number): string => {
+  if (s.length <= max) return s;
+  let cut = s.slice(0, Math.max(0, max - 1));
+  if (/[\ud800-\udbff]$/.test(cut)) cut = cut.slice(0, -1);
+  return cut.trimEnd() + "…";
+};
+
+/** Single-line, mention-defanged topic for display. */
+export const cleanTopic = (s: string): string =>
+  s.replace(/\s+/g, " ").trim().replace(/@/g, "@\u200b");
 
 export const letter = (i: number): string => LETTERS[i] ?? String(i + 1);
 

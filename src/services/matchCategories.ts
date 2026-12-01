@@ -6,7 +6,7 @@ export const matchCategoriesToTopic = async (
   topic: string
 ): Promise<Record<string, string | null>> => {
   const gemini = getGeminiClient();
-  const model = gemini.getGenerativeModel({ model: "gemini-2.5-pro" });
+  const model = gemini.getGenerativeModel({ model: "gemini-2.5-pro" }, { timeout: 30_000 });
 
   console.log(
     "matchCategoriesToTopic categories",
@@ -14,7 +14,7 @@ export const matchCategoriesToTopic = async (
   );
 
   const prompt = `
-The user wants trivia about: "${topic}"
+The user wants trivia about: ${JSON.stringify(topic)}
 
 Below are category lists from different trivia APIs. For each API, choose the category that best matches the topic.
 Return a JSON object where each key is the API ID, and its value is the best matching category.

@@ -17,10 +17,10 @@ export const rateRelevanceToTopic = async (
   if (questions.length === 0) return [];
   const n = Math.max(1, Math.min(count, questions.length));
   const gemini = getGeminiClient();
-  const model = gemini.getGenerativeModel({ model: "gemini-2.5-pro" });
+  const model = gemini.getGenerativeModel({ model: "gemini-2.5-pro" }, { timeout: 30_000 });
 
   const prompt = `
-You are a trivia expert. Given the topic "${topic}", choose the ${n} most relevant question${n === 1 ? "" : "s"} from the list below (exactly ${n}, or all of them if fewer are available).
+You are a trivia expert. Given the topic ${JSON.stringify(topic)}, choose the ${n} most relevant question${n === 1 ? "" : "s"} from the list below (exactly ${n}, or all of them if fewer are available).
 Return them as a valid JSON array. Each item should have: question, options, answer, and a relevanceScore from 1–5.
 
 IMPORTANT: Return ONLY valid JSON. Do not include any explanatory text, markdown formatting, or code blocks.

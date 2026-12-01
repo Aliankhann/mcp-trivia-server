@@ -26,14 +26,17 @@ export const normalizeQuestions = (
     if (!q || typeof q.question !== "string" || typeof q.answer !== "string") continue;
     if (!Array.isArray(q.options)) continue;
     const text = q.question.trim();
-    const answer = q.answer.trim();
-    if (!text || !answer) continue;
+    const rawAnswer = q.answer.trim();
+    if (!text || !rawAnswer) continue;
     const unique = [
       ...new Set(
         q.options.filter((o): o is string => typeof o === "string").map((o) => o.trim())
       ),
     ].filter(Boolean);
-    if (!unique.includes(answer) || unique.length < 2) continue;
+    const key = (s: string) => s.replace(/\s+/g, " ").toLowerCase();
+    const match = unique.find((o) => o === rawAnswer) ?? unique.find((o) => key(o) === key(rawAnswer));
+    if (match === undefined || unique.length < 2) continue;
+    const answer = match;
     let options = unique;
     if (options.length > MAX_OPTIONS) {
       const wrong = options.filter((o) => o !== answer).slice(0, MAX_OPTIONS - 1);

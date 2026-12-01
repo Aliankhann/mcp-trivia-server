@@ -22,7 +22,15 @@ export const decodeEntities = (input: string): string =>
         body[1] === "x" || body[1] === "X"
           ? parseInt(body.slice(2), 16)
           : parseInt(body.slice(1), 10);
-      if (!Number.isFinite(code) || code < 0 || code > 0x10ffff) return match;
+      if (
+        !Number.isFinite(code) ||
+        code < 0x20 ||
+        (code >= 0x7f && code <= 0x9f) ||
+        (code >= 0xd800 && code <= 0xdfff) ||
+        code > 0x10ffff
+      ) {
+        return match;
+      }
       try {
         return String.fromCodePoint(code);
       } catch {

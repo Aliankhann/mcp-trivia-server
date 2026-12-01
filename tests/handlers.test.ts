@@ -59,7 +59,7 @@ describe("discord handlers", () => {
     const d = deps(async () => { throw new Error("gemini down"); });
     const i = fakeCommand();
     await handleTrivia(i, d);
-    expect(i.editReply).toHaveBeenCalledWith(expect.stringContaining("couldn't fetch"));
+    expect(i.editReply).toHaveBeenCalledWith(expect.objectContaining({ content: expect.stringContaining("couldn't fetch") }));
     expect(d.games.size).toBe(0);
   });
 
@@ -68,7 +68,7 @@ describe("discord handlers", () => {
       const d = deps(async () => result);
       const i = fakeCommand();
       await handleTrivia(i, d);
-      expect(i.editReply).toHaveBeenCalledWith(expect.stringContaining("couldn't find any questions"));
+      expect(i.editReply).toHaveBeenCalledWith(expect.objectContaining({ content: expect.stringContaining("couldn't find any questions") }));
       expect(d.games.size).toBe(0);
     }
   });

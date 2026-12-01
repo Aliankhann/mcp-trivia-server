@@ -6,7 +6,7 @@ import { fetchAllTriviaAPIs } from "../services/fetchAllTriviaApis";
 import { rateRelevanceToTopic } from "../services/rateRelevanceToTopic";
 import { GameSession, normalizeQuestions, MAX_ROUNDS, MIN_ROUNDS } from "./session";
 import { GameRunner, GameChannel } from "./runner";
-import { EPHEMERAL_FLAG, parseCustomId, truncate } from "./format";
+import { EPHEMERAL_FLAG, NO_MENTIONS, cleanTopic, parseCustomId, truncate } from "./format";
 
 export type FetchQuestions = (topic: string, rounds: number) => Promise<MultipleChoiceQuestion[]>;
 
@@ -21,6 +21,7 @@ export interface Deps {
   fetchQuestions: FetchQuestions;
   questionMs: number;
   betweenMs: number;
+  fetchTimeoutMs: number;
 }
 
 export const createDeps = (overrides: Partial<Deps> = {}): Deps => ({
@@ -28,12 +29,14 @@ export const createDeps = (overrides: Partial<Deps> = {}): Deps => ({
   fetchQuestions: defaultFetchQuestions,
   questionMs: 20_000,
   betweenMs: 3_000,
+  fetchTimeoutMs: 60_000,
   ...overrides,
 });
 
 interface Reply {
   content?: string;
   flags?: number;
+  allowedMentions?: { parse: string[] };
 }
 export interface CommandInteractionLike {
   commandName: string;
@@ -47,7 +50,7 @@ export interface CommandInteractionLike {
   };
   reply(o: Reply): Promise<unknown>;
   deferReply(o?: Reply): Promise<unknown>;
-  editReply(o: Reply | string): Promise<unknown>;
+  editReply(o: Reply): Promise<unknown>;
 }
 export interface ButtonInteractionLike {
   customId: string;
@@ -56,7 +59,25 @@ export interface ButtonInteractionLike {
   reply(o: Reply): Promise<unknown>;
 }
 
-const ephemeral = (content: string): Reply => ({ content, flags: EPHEMERAL_FLAG });
+const ephemeral = (content: string): Reply => ({
+  content,
+  flags: EPHEMERAL_FLAG,
+  allowedMentions: NO_MENTIONS,
+});
+const plain = (content: string): Reply => ({ content, allowedMentions: NO_MENTIONS });
+
+/** Placeholder stored in deps.games while questions are being fetched. */
+interface Pending {
+  session?: undefined;
+  hostId: string;
+  cancelled: boolean;
+}
+
+const withTimeout = <T>(p: Promise<T>, ms: number): Promise<T> =>
+  new Promise<T>((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error(`Timed out after ${ms}ms`)), ms);
+    p.then(resolve, reject).finally(() => clearTimeout(t));
+  });
 
 export const clampRounds = (n: number | null): number =>
   Math.min(MAX_ROUNDS, Math.max(MIN_ROUNDS, Math.trunc(n ?? MAX_ROUNDS)));
@@ -67,7 +88,7 @@ export const handleTrivia = async (i: CommandInteractionLike, deps: Deps): Promi
     await i.reply(ephemeral("I can't post in this channel. Try a regular server text channel."));
     return;
   }
-  const topic = (i.options.getString("topic") ?? "").trim();
+  const topic = cleanTopic(i.options.getString("topic") ?? "");
   if (!topic) {
     await i.reply(ephemeral("Please provide a topic."));
     return;
@@ -79,7 +100,8 @@ export const handleTrivia = async (i: CommandInteractionLike, deps: Deps): Promi
   const rounds = clampRounds(i.options.getInteger("rounds"));
 
   // Reserve the channel synchronously so concurrent commands are rejected.
-  let owner = {} as GameRunner;
+  const pending: Pending = { hostId: i.user.id, cancelled: false };
+  let owner = pending as unknown as GameRunner;
   deps.games.set(channelId, owner);
   const release = () => {
     if (deps.games.get(channelId) === owner) deps.games.delete(channelId);
@@ -95,16 +117,23 @@ export const handleTrivia = async (i: CommandInteractionLike, deps: Deps): Promi
 
   let questions;
   try {
-    questions = normalizeQuestions(await deps.fetchQuestions(topic, rounds), rounds);
+    const raw = await withTimeout(deps.fetchQuestions(topic, rounds), deps.fetchTimeoutMs);
+    questions = normalizeQuestions(raw, rounds);
   } catch (err) {
     console.error("Failed to fetch trivia questions:", err);
     release();
-    await i.editReply("Sorry, I couldn't fetch trivia questions right now. Please try again in a moment.");
+    if (!pending.cancelled) {
+      await i.editReply(plain("Sorry, I couldn't fetch trivia questions right now. Please try again in a moment."));
+    }
+    return;
+  }
+  if (pending.cancelled) {
+    await i.editReply(plain("Trivia was cancelled."));
     return;
   }
   if (questions.length === 0) {
     release();
-    await i.editReply(`I couldn't find any questions for "${truncate(topic, 100)}". Try a different topic.`);
+    await i.editReply(plain(`I couldn't find any questions for "${truncate(topic, 100)}". Try a different topic.`));
     return;
   }
 
@@ -119,29 +148,45 @@ export const handleTrivia = async (i: CommandInteractionLike, deps: Deps): Promi
 
   try {
     await i.editReply(
-      `Starting trivia on **${truncate(topic, 100).replace(/[*_`~|>]/g, "")}**: ${questions.length} question${questions.length === 1 ? "" : "s"}. Good luck!`
+      plain(
+        `Starting trivia on **${truncate(topic, 100).replace(/[*_`~|>]/g, "")}**: ${questions.length} question${questions.length === 1 ? "" : "s"}. Good luck!`
+      )
     );
+  } catch (err) {
+    console.error("Failed to start game:", err);
+    release();
+    return;
+  }
+  try {
     await runner.start();
   } catch (err) {
     console.error("Failed to start game:", err);
     release();
+    await i.editReply(plain("I couldn't post in this channel. Check my permissions.")).catch(() => {});
   }
 };
 
 export const handleStop = async (i: CommandInteractionLike, deps: Deps): Promise<void> => {
   const runner = i.channelId ? deps.games.get(i.channelId) : undefined;
-  if (!runner || !runner.session) {
+  if (!runner) {
     await i.reply(ephemeral("There is no active trivia game in this channel."));
     return;
   }
+  const hostId = runner.session ? runner.session.hostId : (runner as unknown as Pending).hostId;
   const allowed =
-    runner.session.hostId === i.user.id ||
+    hostId === i.user.id ||
     !!i.memberPermissions?.has("ManageMessages");
   if (!allowed) {
     await i.reply(ephemeral("Only the person who started the game or a moderator can stop it."));
     return;
   }
-  await i.reply({ content: "Stopping the game..." });
+  if (!runner.session) {
+    (runner as unknown as Pending).cancelled = true;
+    deps.games.delete(i.channelId!);
+    await i.reply(plain("Cancelled. No trivia game will start."));
+    return;
+  }
+  await i.reply(plain("Stopping the game..."));
   await runner.stop();
 };
 

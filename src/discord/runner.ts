@@ -2,7 +2,7 @@
 // Drives one game in one channel: timers, posting, revealing. Talks to Discord only
 // through the tiny GameChannel/GameMessage interfaces so it can be tested with fakes.
 import { GameSession, AnswerResult } from "./session";
-import { questionMessage, revealMessage, leaderboardMessage } from "./format";
+import { NO_MENTIONS, questionMessage, revealMessage, leaderboardMessage } from "./format";
 
 export interface GameMessage {
   edit(payload: unknown): Promise<unknown>;
@@ -31,8 +31,9 @@ export class GameRunner {
     return this.ended;
   }
 
+  /** Posts the first question; throws (after ending the game) if it can't be posted. */
   async start(): Promise<void> {
-    await this.ask();
+    await this.ask(true);
   }
 
   private clear(): void {
@@ -40,7 +41,7 @@ export class GameRunner {
     this.timer = null;
   }
 
-  private async ask(): Promise<void> {
+  private async ask(first = false): Promise<void> {
     if (this.ended) return;
     try {
       if (!this.session.nextQuestion()) return this.finish();
@@ -53,6 +54,15 @@ export class GameRunner {
     } catch (err) {
       console.error("Failed to post trivia question:", err);
       this.end();
+      if (first) throw err;
+      try {
+        await this.channel.send({
+          content: "I couldn't post the next question, so the game ended.",
+          allowedMentions: NO_MENTIONS,
+        });
+      } catch {
+        /* best effort */
+      }
     }
   }
 
