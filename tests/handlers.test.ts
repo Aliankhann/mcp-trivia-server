@@ -28,7 +28,7 @@ describe("discord handlers", () => {
     i.deferReply.mockImplementation(async () => { order.push("defer"); });
     await handleTrivia(i, d);
     expect(order).toEqual(["defer", "fetch"]);
-    expect(fetchQ).toHaveBeenCalledWith("space", 2);
+    expect(fetchQ).toHaveBeenCalledWith("space", 2, "medium");
     expect(ch.messages).toHaveLength(1);
     expect(d.games.has("chan1")).toBe(true);
 

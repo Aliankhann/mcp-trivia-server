@@ -4,14 +4,19 @@ import { randomUUID } from "crypto";
 import { MultipleChoiceQuestion } from "../apis/BaseTriviaApi";
 import { fetchAllTriviaAPIs } from "../services/fetchAllTriviaApis";
 import { rateRelevanceToTopic } from "../services/rateRelevanceToTopic";
+import { Difficulty, parseDifficulty } from "../utils/difficulty";
 import { GameSession, normalizeQuestions, MAX_ROUNDS, MIN_ROUNDS } from "./session";
 import { GameRunner, GameChannel } from "./runner";
 import { EPHEMERAL_FLAG, NO_MENTIONS, cleanTopic, parseCustomId, truncate } from "./format";
 
-export type FetchQuestions = (topic: string, rounds: number) => Promise<MultipleChoiceQuestion[]>;
+export type FetchQuestions = (
+  topic: string,
+  rounds: number,
+  difficulty: Difficulty
+) => Promise<MultipleChoiceQuestion[]>;
 
-export const defaultFetchQuestions: FetchQuestions = async (topic, rounds) => {
-  const raw = await fetchAllTriviaAPIs(topic);
+export const defaultFetchQuestions: FetchQuestions = async (topic, rounds, difficulty) => {
+  const raw = await fetchAllTriviaAPIs(topic, difficulty);
   if (raw.length === 0) return [];
   return rateRelevanceToTopic(topic, raw, rounds);
 };
@@ -98,6 +103,7 @@ export const handleTrivia = async (i: CommandInteractionLike, deps: Deps): Promi
     return;
   }
   const rounds = clampRounds(i.options.getInteger("rounds"));
+  const difficulty = parseDifficulty(i.options.getString("difficulty"));
 
   // Reserve the channel synchronously so concurrent commands are rejected.
   const pending: Pending = { hostId: i.user.id, cancelled: false };
@@ -117,7 +123,7 @@ export const handleTrivia = async (i: CommandInteractionLike, deps: Deps): Promi
 
   let questions;
   try {
-    const raw = await withTimeout(deps.fetchQuestions(topic, rounds), deps.fetchTimeoutMs);
+    const raw = await withTimeout(deps.fetchQuestions(topic, rounds, difficulty), deps.fetchTimeoutMs);
     questions = normalizeQuestions(raw, rounds);
   } catch (err) {
     console.error("Failed to fetch trivia questions:", err);
@@ -137,7 +143,7 @@ export const handleTrivia = async (i: CommandInteractionLike, deps: Deps): Promi
     return;
   }
 
-  const session = new GameSession(randomUUID().slice(0, 8), channelId, i.user.id, topic, questions);
+  const session = new GameSession(randomUUID().slice(0, 8), channelId, i.user.id, topic, questions, difficulty);
   const runner = new GameRunner(session, i.channel, {
     questionMs: deps.questionMs,
     betweenMs: deps.betweenMs,
@@ -149,7 +155,7 @@ export const handleTrivia = async (i: CommandInteractionLike, deps: Deps): Promi
   try {
     await i.editReply(
       plain(
-        `Starting trivia on **${truncate(topic, 100).replace(/[*_`~|>]/g, "")}**: ${questions.length} question${questions.length === 1 ? "" : "s"}. Good luck!`
+        `Starting trivia on **${truncate(topic, 100).replace(/[*_`~|>]/g, "")}**: ${questions.length} question${questions.length === 1 ? "" : "s"} (difficulty: ${difficulty}). Good luck!`
       )
     );
   } catch (err) {

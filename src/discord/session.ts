@@ -1,6 +1,7 @@
 // src/discord/session.ts
 // Pure game state machine. No discord.js imports.
 import { MultipleChoiceQuestion } from "../apis/BaseTriviaApi";
+import { Difficulty, DEFAULT_DIFFICULTY } from "../utils/difficulty";
 
 export const MAX_OPTIONS = 4;
 export const MIN_ROUNDS = 1;
@@ -65,7 +66,8 @@ export class GameSession {
     readonly channelId: string,
     readonly hostId: string,
     readonly topic: string,
-    questions: TriviaQuestion[]
+    questions: TriviaQuestion[],
+    readonly difficulty: Difficulty = DEFAULT_DIFFICULTY
   ) {
     this.questions = questions;
   }

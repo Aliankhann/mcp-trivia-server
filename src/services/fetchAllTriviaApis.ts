@@ -2,15 +2,17 @@
 import { MultipleChoiceQuestion } from "../apis/BaseTriviaApi";
 import { matchCategoriesToTopic } from "./matchCategories";
 import { registeredTriviaAPIs } from "../apis";
+import { Difficulty, DEFAULT_DIFFICULTY } from "../utils/difficulty";
 
 export const fetchAllTriviaAPIs = async (
-  topic: string
+  topic: string,
+  difficulty: Difficulty = DEFAULT_DIFFICULTY
 ): Promise<MultipleChoiceQuestion[]> => {
   const matched = await matchCategoriesToTopic(topic);
 
   const questionsByApi = await Promise.all(
     registeredTriviaAPIs.map((api) =>
-      api.fetchQuestions(matched?.[api.id] ?? null)
+      api.fetchQuestions(matched?.[api.id] ?? null, difficulty)
     )
   );
 

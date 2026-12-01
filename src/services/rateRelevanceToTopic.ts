@@ -1,6 +1,6 @@
 // src/services/rateRelevanceToTopic.ts
 import { MultipleChoiceQuestion } from "../apis/BaseTriviaApi";
-import { getGeminiClient } from "../clients/geminiClient";
+import { generateText } from "../clients/llm";
 
 interface GeminiRatedQuestion {
   question: string;
@@ -16,8 +16,6 @@ export const rateRelevanceToTopic = async (
 ): Promise<MultipleChoiceQuestion[]> => {
   if (questions.length === 0) return [];
   const n = Math.max(1, Math.min(count, questions.length));
-  const gemini = getGeminiClient();
-  const model = gemini.getGenerativeModel({ model: "gemini-2.5-pro" }, { timeout: 30_000 });
 
   const prompt = `
 You are a trivia expert. Given the topic ${JSON.stringify(topic)}, choose the ${n} most relevant question${n === 1 ? "" : "s"} from the list below (exactly ${n}, or all of them if fewer are available).
@@ -29,8 +27,8 @@ Questions:
 ${JSON.stringify(questions, null, 2)}
 `;
 
-  const result = await model.generateContent(prompt);
-  const raw = result.response.text() || "[]";
+  // No json mode here: json_object forbids top-level arrays on OpenAI-style APIs.
+  const raw = (await generateText(prompt)) || "[]";
 
   console.log("rateRelevanceToTopic raw response", raw);
 

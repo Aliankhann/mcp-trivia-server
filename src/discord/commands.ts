@@ -1,5 +1,6 @@
 // src/discord/commands.ts
 import { SlashCommandBuilder } from "discord.js";
+import { DIFFICULTIES } from "../utils/difficulty";
 import { MAX_ROUNDS, MIN_ROUNDS } from "./session";
 
 export const commandDefinitions = [
@@ -15,6 +16,12 @@ export const commandDefinitions = [
         .setDescription(`Number of questions (${MIN_ROUNDS}-${MAX_ROUNDS}, default ${MAX_ROUNDS})`)
         .setMinValue(MIN_ROUNDS)
         .setMaxValue(MAX_ROUNDS)
+    )
+    .addStringOption((o) =>
+      o
+        .setName("difficulty")
+        .setDescription("Question difficulty (default medium)")
+        .addChoices(...DIFFICULTIES.map((d) => ({ name: d, value: d })))
     )
     .toJSON(),
   new SlashCommandBuilder()

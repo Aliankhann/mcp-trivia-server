@@ -27,6 +27,7 @@ This project is a demonstration of modern backend development practices, includi
 -   [**Running the Application (Quick Start)**](#-running-the-application-quick-start): For users who just want to run the server.
 -   [**Developing and Contributing**](#-developing-and-contributing): For developers who want to modify the source code.
 -   [**API Usage**](#-api-usage): How to interact with the API once it's running.
+-   [**Using a free / open model**](#-using-a-free--open-model): Groq, OpenRouter or local Ollama instead of Gemini.
 
 ---
 
@@ -119,11 +120,14 @@ curl -X POST http://localhost:3000/generate-questions \
 }'
 ```
 
+Optional `difficulty`: `easy`, `medium` (default), `hard` or `mixed`; any other value returns `400`.
+
 ---
 
 ## 🤖 Discord Bot
 
-The same question pipeline powers a Discord trivia bot (`/trivia topic:<text> [rounds:1-5]`, `/trivia-stop`).
+The same question pipeline powers a Discord trivia bot (`/trivia topic:<text> [rounds:1-5] [difficulty:easy|medium|hard|mixed]`, `/trivia-stop`).
+Difficulty defaults to `medium` (`mixed` applies no difficulty filter) and is shown in the start message and leaderboard title. Scoring is unchanged: 1 point per correct answer at every difficulty. **If you upgrade an existing install, re-run `npm run deploy-commands`** so Discord registers the new `difficulty` option.
 Questions are posted one at a time with A-D buttons; the first correct answer (or a 20s timeout) reveals the answer,
 scores are tracked per channel, and a leaderboard is shown at the end. One game per channel.
 
@@ -161,6 +165,38 @@ docker run --rm --env-file .env mcp-trivia-server node dist/discord/bot.js
 
 #### Tests
 `npm test` runs the vitest suite (no network access; Gemini, OpenTDB and Discord are mocked).
+
+---
+
+## 🆓 Using a free / open model
+
+By default questions are ranked with Gemini. Set `LLM_PROVIDER=openai-compatible` to use any OpenAI-compatible chat API instead (the `openai` SDK, 30s timeout, temperature 0.2). Variables: `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY` (not needed for localhost, where a dummy key is used). Gemini stays the default; `LLM_GEMINI_MODEL` overrides its model.
+
+**Groq**
+```ini
+LLM_PROVIDER=openai-compatible
+LLM_BASE_URL=https://api.groq.com/openai/v1
+LLM_API_KEY=your_groq_key
+LLM_MODEL=llama-3.3-70b-versatile
+```
+
+**OpenRouter**
+```ini
+LLM_PROVIDER=openai-compatible
+LLM_BASE_URL=https://openrouter.ai/api/v1
+LLM_API_KEY=your_openrouter_key
+LLM_MODEL=meta-llama/llama-3.3-70b-instruct:free
+```
+
+**Local Ollama**
+```ini
+LLM_PROVIDER=openai-compatible
+LLM_BASE_URL=http://localhost:11434/v1
+LLM_MODEL=llama3.1
+```
+Inside Docker, `localhost` is the container: use `LLM_BASE_URL=http://host.docker.internal:11434/v1` (and set `LLM_API_KEY=ollama`, since the dummy key only applies to localhost URLs).
+
+Notes: model names are examples, so verify them with your provider; free tiers and rate limits change; small models may return malformed JSON, which makes a request fail with a 500 / "couldn't fetch questions". Category matching asks for `json_object` output and retries once without it if the provider rejects the parameter.
 
 ---
 

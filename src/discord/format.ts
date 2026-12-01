@@ -146,7 +146,7 @@ export const leaderboardMessage = (
 ) => ({
   embeds: [
     {
-      title: truncate(`${heading}: ${game.topic}`, LIMITS.embedTitle),
+      title: truncate(`${heading} (${game.difficulty}): ${game.topic}`, LIMITS.embedTitle),
       description: truncate(leaderboardText(game.leaderboard()), LIMITS.embedDescription),
       color: 0xfee75c,
     },

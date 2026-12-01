@@ -3,20 +3,25 @@ import axios from "axios";
 import { TriviaAPI, MultipleChoiceQuestion } from "../BaseTriviaApi";
 import { decodeEntities } from "../../utils/decodeEntities";
 import { baseUrl, params } from "./constants";
+import { Difficulty, DEFAULT_DIFFICULTY } from "../../utils/difficulty";
 
 export const REQUEST_TIMEOUT_MS = 10_000;
 
 const fetchQuestions = async (
-  category: string | null
+  category: string | null,
+  difficulty: Difficulty = DEFAULT_DIFFICULTY
 ): Promise<MultipleChoiceQuestion[]> => {
   if (!category) {
     return [];
   }
 
-  const paramsObj = {
+  const paramsObj: Record<string, any> = {
     ...params,
     category: params.category[category],
   };
+  // "mixed" = no difficulty filter
+  if (difficulty === "mixed") delete paramsObj.difficulty;
+  else paramsObj.difficulty = difficulty;
 
   const response = await axios.get(baseUrl, {
     params: paramsObj,

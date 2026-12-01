@@ -55,6 +55,23 @@ describe("express app", () => {
     expect(rateRelevanceToTopic).toHaveBeenCalledWith("x", qs);
   });
 
+  it("passes a valid difficulty through, defaulting to medium", async () => {
+    vi.mocked(fetchAllTriviaAPIs).mockResolvedValue([]);
+    vi.mocked(rateRelevanceToTopic).mockResolvedValue([]);
+    await post({ topic: "x", difficulty: "hard" });
+    expect(fetchAllTriviaAPIs).toHaveBeenLastCalledWith("x", "hard");
+    await post({ topic: "x" });
+    expect(fetchAllTriviaAPIs).toHaveBeenLastCalledWith("x", "medium");
+  });
+
+  it("400 on invalid difficulty without calling the pipeline", async () => {
+    for (const d of ["insane", 3, "HARD"]) {
+      const r = await post({ topic: "x", difficulty: d });
+      expect(r.status).toBe(400);
+    }
+    expect(fetchAllTriviaAPIs).not.toHaveBeenCalled();
+  });
+
   it("500 when the pipeline throws", async () => {
     vi.mocked(fetchAllTriviaAPIs).mockRejectedValue(new Error("boom"));
     const r = await post({ topic: "x" });

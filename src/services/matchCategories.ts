@@ -1,13 +1,10 @@
 // src/services/matchCategories.ts
-import { getGeminiClient } from "../clients/geminiClient";
+import { generateText } from "../clients/llm";
 import { registeredTriviaAPIs } from "../apis";
 
 export const matchCategoriesToTopic = async (
   topic: string
 ): Promise<Record<string, string | null>> => {
-  const gemini = getGeminiClient();
-  const model = gemini.getGenerativeModel({ model: "gemini-2.5-pro" }, { timeout: 30_000 });
-
   console.log(
     "matchCategoriesToTopic categories",
     registeredTriviaAPIs.map((api) => api.categories)
@@ -29,8 +26,7 @@ ${registeredTriviaAPIs
   .join("")}
 `;
 
-  const result = await model.generateContent(prompt);
-  const raw = result.response.text() || "{}";
+  const raw = (await generateText(prompt, { json: true })) || "{}";
 
   console.log("matchCategoriesToTopic raw response", raw);
 
