@@ -37,14 +37,14 @@ const generateWithOpenAICompatible = async (
   prompt: string,
   opts: GenerateTextOptions
 ): Promise<string> => {
-  const baseURL = process.env.LLM_BASE_URL;
-  const model = process.env.LLM_MODEL;
+  const baseURL = process.env.LLM_BASE_URL?.trim();
+  const model = process.env.LLM_MODEL?.trim();
   if (!baseURL) throw new Error("LLM_BASE_URL is not set (required when LLM_PROVIDER=openai-compatible)");
   if (!model) throw new Error("LLM_MODEL is not set (required when LLM_PROVIDER=openai-compatible)");
-  const apiKey = process.env.LLM_API_KEY || (isLocalUrl(baseURL) ? "ollama" : "");
+  const apiKey = process.env.LLM_API_KEY?.trim() || (isLocalUrl(baseURL) ? "ollama" : "");
   if (!apiKey) throw new Error("LLM_API_KEY is not set (required unless LLM_BASE_URL is localhost)");
 
-  const client = new OpenAI({ apiKey, baseURL, timeout: LLM_TIMEOUT_MS });
+  const client = new OpenAI({ apiKey, baseURL, timeout: LLM_TIMEOUT_MS, maxRetries: 1 });
   const base = {
     model,
     messages: [{ role: "user" as const, content: prompt }],

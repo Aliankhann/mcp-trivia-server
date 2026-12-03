@@ -42,13 +42,13 @@ ${JSON.stringify(questions, null, 2)}
   try {
     parsed = JSON.parse(cleaned);
   } catch (err) {
-    console.error("Failed to parse Gemini response as JSON:", cleaned);
-    throw new Error("Gemini returned invalid JSON for rated questions.");
+    console.error("Failed to parse model response as JSON:", cleaned);
+    throw new Error("Model returned invalid JSON for rated questions.");
   }
 
   if (!Array.isArray(parsed)) {
-    console.error("Gemini response is not an array:", parsed);
-    throw new Error("Gemini did not return an array of questions.");
+    console.error("Model response is not an array:", parsed);
+    throw new Error("Model did not return an array of questions.");
   }
 
   const rated = (parsed as GeminiRatedQuestion[]).map((item, idx) => {
@@ -57,8 +57,8 @@ ${JSON.stringify(questions, null, 2)}
       !Array.isArray(item.options) ||
       typeof item.answer !== "string"
     ) {
-      console.error("Invalid item from Gemini at index", idx, item);
-      throw new Error("Gemini returned a question with invalid structure.");
+      console.error("Invalid item from model at index", idx, item);
+      throw new Error("Model returned a question with invalid structure.");
     }
 
     return {

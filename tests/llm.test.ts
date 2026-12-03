@@ -74,6 +74,7 @@ describe("generateText", () => {
       apiKey: "k",
       baseURL: "https://api.groq.com/openai/v1",
       timeout: 30000,
+      maxRetries: 1,
     });
     expect(create).toHaveBeenCalledWith({
       model: "m",
@@ -133,6 +134,19 @@ describe("generateText", () => {
   it.each(["LLM_BASE_URL", "LLM_MODEL", "LLM_API_KEY"])("errors when %s is missing", async (k) => {
     openai();
     delete process.env[k];
+    await expect(generateText("hi")).rejects.toThrow(k);
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("trims base url, model and key", async () => {
+    openai({ LLM_BASE_URL: "https://x.test/v1\n", LLM_MODEL: " m2 ", LLM_API_KEY: "k2\n" });
+    await generateText("hi");
+    expect(ctor).toHaveBeenCalledWith({ apiKey: "k2", baseURL: "https://x.test/v1", timeout: 30000, maxRetries: 1 });
+    expect(create.mock.calls[0][0].model).toBe("m2");
+  });
+
+  it.each(["LLM_BASE_URL", "LLM_MODEL", "LLM_API_KEY"])("treats whitespace-only %s as missing", async (k) => {
+    openai({ [k]: "  \n" });
     await expect(generateText("hi")).rejects.toThrow(k);
     expect(create).not.toHaveBeenCalled();
   });

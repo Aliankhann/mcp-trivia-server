@@ -57,7 +57,7 @@ describe("matchCategoriesToTopic", () => {
   });
   it("throws on invalid JSON", async () => {
     generateContent.mockResolvedValue(text("not json"));
-    await expect((await load())("x")).rejects.toThrow(/invalid JSON/);
+    await expect((await load())("x")).rejects.toThrow(/Model returned invalid JSON/);
   });
   it("throws when JSON is not an object", async () => {
     generateContent.mockResolvedValue(text("[1]"));
@@ -101,10 +101,10 @@ describe("rateRelevanceToTopic", () => {
   it("throws on bad structure / non-array / bad JSON", async () => {
     const f = await load();
     generateContent.mockResolvedValue(text('[{"question":1}]'));
-    await expect(f("t", [q(1)])).rejects.toThrow(/invalid structure/);
+    await expect(f("t", [q(1)])).rejects.toThrow(/Model returned a question with invalid structure/);
     generateContent.mockResolvedValue(text("{}"));
     await expect(f("t", [q(1)])).rejects.toThrow(/array/);
     generateContent.mockResolvedValue(text("oops"));
-    await expect(f("t", [q(1)])).rejects.toThrow(/invalid JSON/);
+    await expect(f("t", [q(1)])).rejects.toThrow(/Model returned invalid JSON/);
   });
 });

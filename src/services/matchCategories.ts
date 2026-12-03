@@ -30,7 +30,7 @@ ${registeredTriviaAPIs
 
   console.log("matchCategoriesToTopic raw response", raw);
 
-  // Handle ```json ... ``` wrappers if Gemini ignores your instructions
+  // Handle ```json ... ``` wrappers if the model ignores your instructions
   const cleaned = (() => {
     const match = raw.match(/```(?:json)?\s*([\s\S]*?)```/i);
     return match && match[1] ? match[1].trim() : raw.trim();
@@ -40,15 +40,15 @@ ${registeredTriviaAPIs
   try {
     parsed = JSON.parse(cleaned);
   } catch (err) {
-    console.error("Failed to parse Gemini response as JSON:", cleaned);
+    console.error("Failed to parse model response as JSON:", cleaned);
     console.error("Parse error:", err);
     // surface the error instead of silently returning nulls
-    throw new Error("Gemini returned invalid JSON for category matching.");
+    throw new Error("Model returned invalid JSON for category matching.");
   }
 
   if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
-    console.error("Gemini response is not an object:", parsed);
-    throw new Error("Gemini did not return a JSON object for category mapping.");
+    console.error("Model response is not an object:", parsed);
+    throw new Error("Model did not return a JSON object for category mapping.");
   }
 
   const parsedObj = parsed as Record<string, string | null>;
@@ -64,7 +64,7 @@ ${registeredTriviaAPIs
 
       if (value && !validCategory) {
         console.warn(
-          `Gemini returned unknown category "${value}" for API "${api.id}". Falling back to null.`
+          `Model returned unknown category "${value}" for API "${api.id}". Falling back to null.`
         );
       }
 
