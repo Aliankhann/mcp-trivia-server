@@ -200,6 +200,17 @@ Notes: model names are examples, so verify them with your provider; free tiers a
 
 ---
 
+## 🔄 CI/CD
+
+GitHub Actions run automatically (see `.github/workflows/`):
+
+-   **CI** (`ci.yml`): on every push to `main` and every pull request: `npm ci`, build, run the tests, and smoke-test that the API answers `/health`.
+-   **Docker** (`docker.yml`): builds the image on every push and pull request to verify the Dockerfile. On pushes to `main` it also publishes `aliankhann/mcp-trivia-server:latest` (plus a tag for the commit) to Docker Hub, **only if** these repository secrets exist (Settings → Secrets and variables → Actions): `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` (a Docker Hub access token). Without them the image is built but not pushed.
+
+Deployment of the running bot is not automated, because it depends on where you host it. On any host that runs Docker, pull the image and run `docker run -d --restart unless-stopped --env-file .env aliankhann/mcp-trivia-server node dist/discord/bot.js`. Re-run `npm run deploy-commands` from a checkout whenever the slash commands change.
+
+---
+
 ## 📜 License
 
 This project is licensed under the **MIT License**. See [LICENSE](LICENSE).

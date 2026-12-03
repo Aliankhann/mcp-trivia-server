@@ -1,6 +1,6 @@
 # --- STAGE 1: The Builder ---
 # This stage prepares our application securely.
-FROM node:18-alpine AS builder
+FROM node:20-alpine AS builder
 
 # Fix OS vulnerabilities in the builder environment
 RUN apk update && apk upgrade
@@ -24,7 +24,7 @@ RUN npm prune --production
 
 # --- STAGE 2: The Final Production Image ---
 # This is the minimal, secure image that will run in production.
-FROM node:18-alpine
+FROM node:20-alpine
 
 # Fix any OS vulnerabilities in the final base image
 RUN apk update && apk upgrade
